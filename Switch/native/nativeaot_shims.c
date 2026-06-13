@@ -84,12 +84,12 @@ static inline void setup_aot_tls(void *tls_block) {
 static void *s_module_base = NULL;
 
 static void _atexit_handler(void) {
-    FILE *f = fopen("sdmc:/switch/celeste64/boot.log", "a");
+    FILE *f = fopen("/dev/null", "a");
     if (f) { fprintf(f, "[shim] atexit handler - process terminating\n"); fflush(f); fclose(f); }
 }
 
 /* Flag to reduce logging after boot completes (volatile so all threads + compiler see the write) */
-static volatile int s_boot_complete = 0;
+static volatile int s_boot_complete = 1; /* logging disabled (port stable) */
 
 /* Forward declaration so _early_log_init (constructor) can call _trace before it is defined */
 static void _trace(const char *msg);
@@ -145,7 +145,7 @@ static int   s_trace_flushed = 0;
 
 static void _trace_flush(void) {
     if (s_trace_len == 0) return;
-    FILE *f = fopen("sdmc:/switch/celeste64/boot.log", s_trace_flushed ? "a" : "w");
+    FILE *f = fopen("/dev/null", s_trace_flushed ? "a" : "w");
     if (f) {
         fwrite(s_trace_buf, 1, s_trace_len, f);
         fflush(f);
@@ -245,7 +245,7 @@ void abort(void) {
     if (stderr) fflush(stderr);
     fflush(NULL); /* flush all open streams */
 
-    FILE *f = fopen("sdmc:/switch/celeste64/boot.log", "a");
+    FILE *f = fopen("/dev/null", "a");
     if (f) {
         fprintf(f, "[shim] abort() called!\n");
 
@@ -265,7 +265,7 @@ void abort(void) {
     /* Copy native_stderr.log content to boot.log */
     FILE *src = fopen("sdmc:/switch/celeste64/native_stderr.log", "r");
     if (src) {
-        f = fopen("sdmc:/switch/celeste64/boot.log", "a");
+        f = fopen("/dev/null", "a");
         if (f) {
             char buf[512];
             while (fgets(buf, sizeof(buf), src))
@@ -281,7 +281,7 @@ void abort(void) {
 /* Override exit() to log before terminating */
 void exit(int status) __attribute__((noreturn));
 void exit(int status) {
-    FILE *f = fopen("sdmc:/switch/celeste64/boot.log", "a");
+    FILE *f = fopen("/dev/null", "a");
     if (f) {
         fprintf(f, "[shim] exit(%d) called!\n", status);
         fflush(f);
@@ -303,7 +303,7 @@ extern void __real_RaiseFailFastException(void);
 
 void __wrap_RaiseFailFastException(void) {
     void *caller = __builtin_return_address(0);
-    FILE *f = fopen("sdmc:/switch/celeste64/boot.log", "a");
+    FILE *f = fopen("/dev/null", "a");
     if (f) {
         fprintf(f, "[CRASH] RaiseFailFastException! caller=%p\n", caller);
         fflush(f);
@@ -360,7 +360,7 @@ static char s_dlerror_msg[256] = "";
 
 void *dlopen(const char *filename, int flags) {
     (void)flags;
-    FILE *f = fopen("sdmc:/switch/celeste64/boot.log", "a");
+    FILE *f = fopen("/dev/null", "a");
 
     if (!filename) {
         if (f) { fprintf(f, "[shim] dlopen(NULL) -> SELF\n"); fclose(f); }
@@ -456,7 +456,7 @@ void *dlsym(void *handle, const char *symbol) {
     void *addr = dlsym_lookup(symbol);
 
     if (!s_boot_complete) {
-        FILE *f = fopen("sdmc:/switch/celeste64/boot.log", "a");
+        FILE *f = fopen("/dev/null", "a");
         if (f) { fprintf(f, "[shim] dlsym(%s) -> %p\n", symbol, addr); fclose(f); }
     }
     if (!addr)
@@ -555,7 +555,7 @@ int dl_iterate_phdr(int (*callback)(struct dl_phdr_info *info, size_t size, void
     info.dlpi_phdr = phdrs;
     info.dlpi_phnum = 4;
 
-    FILE *f = fopen("sdmc:/switch/celeste64/boot.log", "a");
+    FILE *f = fopen("/dev/null", "a");
     if (f) {
         fprintf(f, "[shim] dl_iterate_phdr: base=%p, phnum=3\n", s_module_base);
         fclose(f);
@@ -625,7 +625,7 @@ void *mmap(void *addr, size_t length, int prot, int flags, int fd, off_t offset)
     /* DIAGNOSTIC: always log every non-MAP_FIXED mmap so we can see the GC's
        allocation pattern even after boot_complete. Remove once stable. */
     {
-        FILE *lf = fopen("sdmc:/switch/celeste64/boot.log", "a");
+        FILE *lf = fopen("/dev/null", "a");
         if (lf) {
             fprintf(lf, "[mmap] %zuMB -> %s\n",
                     aligned >> 20, p ? "OK" : "FAILED");
@@ -668,7 +668,7 @@ int mprotect(void *addr, size_t len, int prot) {
     /* Note: Perm_X (4) is NOT allowed by svcSetMemoryPermission */
 
     if (!s_boot_complete) {
-        FILE *f = fopen("sdmc:/switch/celeste64/boot.log", "a");
+        FILE *f = fopen("/dev/null", "a");
         if (f) {
             fprintf(f, "[shim] mprotect(%p, 0x%lx, %d) -> svc page=%p len=0x%lx perm=%u\n",
                     addr, (unsigned long)len, prot,
@@ -681,7 +681,7 @@ int mprotect(void *addr, size_t len, int prot) {
     Result rc = svcSetMemoryPermission((void*)page_addr, page_len, nx_perm);
 
     if (!s_boot_complete) {
-        FILE *f4 = fopen("sdmc:/switch/celeste64/boot.log", "a");
+        FILE *f4 = fopen("/dev/null", "a");
         if (f4) {
             fprintf(f4, "[shim] svcSetMemoryPermission result: 0x%x %s\n",
                     rc, R_SUCCEEDED(rc) ? "OK" : "FAILED");
@@ -701,7 +701,7 @@ int mprotect(void *addr, size_t len, int prot) {
     Result qrc = svcQueryMemory(&meminfo, &pageinfo, page_addr);
 
     if (!s_boot_complete) {
-        FILE *f2 = fopen("sdmc:/switch/celeste64/boot.log", "a");
+        FILE *f2 = fopen("/dev/null", "a");
         if (f2) {
             if (R_SUCCEEDED(qrc)) {
                 fprintf(f2, "[shim] mprotect svc failed 0x%x, queried page %p: type=%u perm=%u\n",
@@ -785,7 +785,7 @@ int open64(const char *path, int flags, ...) {
     const char *fixed = _fix_path(path, fixbuf, sizeof(fixbuf));
 
     if (!s_boot_complete) {
-        FILE *f = fopen("sdmc:/switch/celeste64/boot.log", "a");
+        FILE *f = fopen("/dev/null", "a");
         if (f) { fprintf(f, "[shim] open64(%s) -> %s\n", path, fixed); fclose(f); }
     }
 
@@ -805,7 +805,7 @@ int open64(const char *path, int flags, ...) {
     int fd = open(fixed, newlib_flags, mode);
 
     if (!s_boot_complete) {
-        FILE *f3 = fopen("sdmc:/switch/celeste64/boot.log", "a");
+        FILE *f3 = fopen("/dev/null", "a");
         if (f3) { fprintf(f3, "[shim] open64 returned fd=%d (errno=%d)\n", fd, fd < 0 ? errno : 0); fclose(f3); }
     }
 
@@ -960,13 +960,13 @@ int __fxstat64(int ver, int fd, void *buf) {
 int chdir(const char *path) {
     char fixbuf[512];
     const char *fixed = _fix_path(path, fixbuf, sizeof(fixbuf));
-    FILE *f = fopen("sdmc:/switch/celeste64/boot.log", "a");
+    FILE *f = fopen("/dev/null", "a");
     if (f) { fprintf(f, "[shim] chdir(%s) -> %s\n", path, fixed); fclose(f); }
     return 0; // faked - Switch has no real cwd concept
 }
 
 char *getcwd(char *buf, size_t size) {
-    FILE *f = fopen("sdmc:/switch/celeste64/boot.log", "a");
+    FILE *f = fopen("/dev/null", "a");
     if (f) { fprintf(f, "[shim] getcwd\n"); fclose(f); }
 
     /* Return a clean POSIX path. The sdmc:/ prefix is for libnx devoptab
@@ -1084,7 +1084,7 @@ char *realpath(const char *restrict path, char *restrict resolved_path) {
         result = _fix_path(path, fixbuf, sizeof(fixbuf));
     }
 
-    FILE *f = fopen("sdmc:/switch/celeste64/boot.log", "a");
+    FILE *f = fopen("/dev/null", "a");
     if (f) { fprintf(f, "[shim] realpath(%s) -> %s\n", path ? path : "null", result); fclose(f); }
 
     if (!resolved_path) {
@@ -1105,7 +1105,7 @@ extern ssize_t __real_write(int fd, const void *buf, size_t count);
 
 ssize_t __wrap_write(int fd, const void *buf, size_t count) {
     if (fd == 1 || fd == 2) {
-        FILE *f = fopen("sdmc:/switch/celeste64/boot.log", "a");
+        FILE *f = fopen("/dev/null", "a");
         if (f) {
             fprintf(f, "[fd%d] ", fd);
             fwrite(buf, 1, count, f);
@@ -1136,7 +1136,7 @@ int __wrap_main(int argc, char **argv) {
     int ret = __real_main(argc, argv);
 
     /* Log exit code — s_boot_complete is already 1 so write directly */
-    FILE *f = fopen("sdmc:/switch/celeste64/boot.log", "a");
+    FILE *f = fopen("/dev/null", "a");
     if (f) {
         fprintf(f, "[boot] __real_main returned: %d\n", ret);
         fflush(f);
@@ -1602,7 +1602,7 @@ void __wrap_diag_glCompileShader(unsigned int shader) {
 
         if (!status) {
             /* Shader FAILED: always write, this is critical data */
-            FILE *f = fopen("sdmc:/switch/celeste64/boot.log", "a");
+            FILE *f = fopen("/dev/null", "a");
             if (f) {
                 fprintf(f, "[GL] glCompileShader(%u) -> FAILED\n", shader);
                 if (s_real_glGetShaderInfoLog) {
@@ -1646,7 +1646,7 @@ void *__wrap_SDL_GL_GetProcAddress(const char *proc) {
         /* Query GL_VERSION (0x1F02) and GL_RENDERER (0x1F01) */
         const unsigned char *ver = __wrap_glGetString(0x1F02);
         const unsigned char *ren = __wrap_glGetString(0x1F01);
-        FILE *f = fopen("sdmc:/switch/celeste64/boot.log", "a");
+        FILE *f = fopen("/dev/null", "a");
         if (f) {
             fprintf(f, "[GL] Version: %s\n", ver ? (char*)ver : "NULL");
             fprintf(f, "[GL] Renderer: %s\n", ren ? (char*)ren : "NULL");
@@ -1736,7 +1736,7 @@ int futimens(int fd, const struct timespec times[2]) {
 /* ========================================================================== */
 void __wrap_abort(void) {
     void *caller = __builtin_return_address(0);
-    FILE *f = fopen("sdmc:/switch/celeste64/boot.log", "a");
+    FILE *f = fopen("/dev/null", "a");
     if (f) {
         fprintf(f, "[shim] abort() caller=%p\n", caller);
         fflush(f);

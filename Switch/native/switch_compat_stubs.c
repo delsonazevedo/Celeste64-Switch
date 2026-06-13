@@ -66,7 +66,7 @@ intptr_t SystemNative_Dup(intptr_t oldfd)
 {
 	if (oldfd >= 0 && oldfd <= 2)
 	{
-		int fd = open("sdmc:/switch/celeste64/console.log",
+		int fd = open("sdmc:/switch/celeste64/native_stderr.log",
 		              SW_O_RDWR | SW_O_CREAT | SW_O_APPEND, 0644);
 		if (fd >= 0) return (intptr_t)fd;
 	}
