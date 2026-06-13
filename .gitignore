@@ -8,3 +8,13 @@ Content/Maps/autosave
 Content/FMOD/celeste64/.cache
 Content/FMOD/celeste64/.user
 Content/FMOD/celeste64/.unsaved
+# Switch homebrew port — build artifacts (source is committed; outputs are not)
+Switch/native/foster-obj/
+Switch/native/libFosterPlatform.a
+Switch/native/*.o
+# Atmosphère crash reports + on-device logs
+*_[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]*.log
+boot.log
+console.log
+foster.log
+native_stderr.log

@@ -1,0 +1,4 @@
+[submodule "Switch/Foster"]
+	path = Switch/Foster
+	url = https://github.com/delsonazevedo/Foster.git
+	branch = switch-port

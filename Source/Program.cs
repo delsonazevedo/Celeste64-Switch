@@ -67,7 +67,11 @@ class Program
 		// open the file
 		if (File.Exists(path))
 		{
+#if !SWITCH
+			// Switch (homebrew) has no shell to open a file with, and Process.Start ->
+			// signal-handler install crashes (null deref). The error is already logged.
 			new Process { StartInfo = new ProcessStartInfo(path) { UseShellExecute = true } }.Start();
+#endif
 		}
 	}
 }

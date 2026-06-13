@@ -1,0 +1,83 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Main configuration (mirrors the desktop Celeste64.csproj language settings). -->
+  <PropertyGroup>
+    <AssemblyName>Celeste64.Switch</AssemblyName>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Celeste64</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TieredCompilation>false</TieredCompilation>
+    <DefineConstants>$(DefineConstants);SWITCH</DefineConstants>
+  </PropertyGroup>
+
+  <!-- NativeAOT configuration for Switch (ARM64 via devkitpro). Same knobs proven by the
+       ProjectZ.Switch (Zelda LADXHD) homebrew port. -->
+  <PropertyGroup>
+    <PublishAot>true</PublishAot>
+    <RuntimeIdentifier>linux-arm64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <StripSymbols>false</StripSymbols>
+    <IlcGenerateStackTraceData>true</IlcGenerateStackTraceData>
+    <!-- Disable globalization to avoid ICU/dlopen dependencies (not available on Switch). -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Allow cross-OS compilation from Windows to linux-arm64 (link step fails on Windows, expected). -->
+    <DisableUnsupportedError>true</DisableUnsupportedError>
+    <!-- Trim crypto/eventpipe we don't need; keeps the link surface small. -->
+    <EventSourceSupport>false</EventSourceSupport>
+    <!-- Workstation, non-concurrent GC so it doesn't crash mmap on Switch. -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <RetainVMGarbageCollection>false</RetainVMGarbageCollection>
+  </PropertyGroup>
+
+  <!-- Pin ILC to the version already cached and matching the devkitpro link libraries. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.DotNet.ILCompiler" Version="8.0.25" />
+  </ItemGroup>
+
+  <!-- Resolve Foster's P/Invokes statically: ILC emits direct references to the
+       FosterPlatform symbols (we link libFosterPlatform.a with devkitA64), instead of
+       a runtime dlopen which has no shared library to find on Switch.
+       Must be an @(DirectPInvoke) item — the property form is not consumed by ILC 8.0.25. -->
+  <ItemGroup>
+    <DirectPInvoke Include="FosterPlatform" />
+    <!-- OpenAL (switch-libopenal, linked via -lopenal) for the music backend. -->
+    <DirectPInvoke Include="openal" />
+  </ItemGroup>
+
+  <!-- Compile the shared game sources from ../Source instead of this folder. -->
+  <PropertyGroup>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <!-- Forked Foster.Framework source (the 'Foster' git submodule, our switch-port branch:
+       FosterDesc callbacks -> [UnmanagedCallersOnly] function pointers, GLES, etc.).
+       Override with -p:FosterSrc=... to point at a different Foster checkout. -->
+  <PropertyGroup>
+    <FosterSrc Condition="'$(FosterSrc)' == ''">$(MSBuildThisFileDirectory)Foster\Framework</FosterSrc>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Compile the shared game, minus the FMOD-backed audio and the FMOD bindings
+         (no FMOD library exists for Switch homebrew). -->
+    <Compile Include="..\Source\**\*.cs"
+             Exclude="..\Source\Audio\Audio.cs;..\Source\Audio\AudioHandle.cs;..\Source\Audio\FMOD\**\*.cs" />
+    <!-- Silent audio stubs that replace them (Phase 1). -->
+    <Compile Include="Stubs\*.cs" />
+    <!-- Foster.Framework compiled from (patched) source instead of the NuGet, so the
+         input/event callbacks become static [UnmanagedCallersOnly] function pointers. -->
+    <Compile Include="$(FosterSrc)\**\*.cs"
+             Exclude="$(FosterSrc)\obj\**\*.cs;$(FosterSrc)\bin\**\*.cs" />
+  </ItemGroup>
+
+  <!-- Same managed dependencies as the desktop build (Foster now comes from source). -->
+  <ItemGroup>
+    <PackageReference Include="SharpGLTF.Runtime" Version="1.0.0-alpha0031" />
+    <PackageReference Include="Sledge.Formats.Map" Version="1.1.5" />
+    <!-- Managed Vorbis decoder for the Switch music backend (NativeAOT-compatible). -->
+    <PackageReference Include="NVorbis" Version="0.10.5" />
+  </ItemGroup>
+
+</Project>

@@ -175,6 +175,11 @@ public class Save
 		var savePath = Path.Join(App.UserPath, FileName);
 		var tempPath = Path.Join(App.UserPath, FileName + ".backup");
 
+#if SWITCH
+		// Saving must never crash the game on Switch (the homebrew fs can hiccup).
+		try
+		{
+#endif
 		// first save to a temporary file
 		{
 			using var stream = File.Create(tempPath);
@@ -186,8 +191,17 @@ public class Save
 		if (File.Exists(tempPath) &&
 			Deserialize(File.ReadAllText(tempPath)) != null)
 		{
+#if SWITCH
+			// File.Copy uses a native copyfile that fails on Switch's fs; copy bytes manually.
+			File.WriteAllBytes(savePath, File.ReadAllBytes(tempPath));
+#else
 			File.Copy(tempPath, savePath, true);
+#endif
 		}
+#if SWITCH
+		}
+		catch (Exception e) { Log.Warning($"Save failed (non-fatal): {e.Message}"); }
+#endif
 	}
 
 	public static void Serialize(Stream stream, Save instance)

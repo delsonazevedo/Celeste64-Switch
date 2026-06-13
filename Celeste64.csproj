@@ -12,6 +12,14 @@
     <SelfContained>true</SelfContained>
   </PropertyGroup>
 
+  <!-- The Switch (NativeAOT) project lives in Switch/ and compiles ../Source itself.
+       Keep its folder out of the desktop build. -->
+  <ItemGroup>
+    <Compile Remove="Switch/**/*.cs" />
+    <EmbeddedResource Remove="Switch/**/*" />
+    <None Remove="Switch/**/*" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="FosterFramework" Version="0.1.18-alpha" />
     <PackageReference Include="SharpGLTF.Runtime" Version="1.0.0-alpha0031" />

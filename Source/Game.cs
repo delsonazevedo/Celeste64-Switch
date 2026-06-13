@@ -58,6 +58,13 @@ public class Game : Module
 	private readonly FMOD.Studio.EVENT_CALLBACK audioEventCallback;
 	private int audioBeatCounter;
 	private bool audioBeatCounterEvent;
+#if SWITCH
+	// FMOD timeline-beat callbacks aren't available on Switch (no FMOD), so the
+	// cassette blocks (which toggle every 2 beats) never alternated. Drive the beat
+	// on a timer instead. Toggle period = 2 * interval.
+	private float switchBeatTimer;
+	private const float SwitchBeatInterval = 0.6f; // seconds per beat (~100 BPM); cassette blocks toggle every 2 beats = 1.2s
+#endif
 
 	public AudioHandle Ambience;
 	public AudioHandle Music;
@@ -181,6 +188,9 @@ public class Game : Module
 			Debug.Assert(transition.Scene != null);
 			scenes.Push(transition.Scene());
 			audioBeatCounter = 0;
+#if SWITCH
+			switchBeatTimer = 0f;
+#endif
 			break;
 			case Transition.Modes.Pop:
 			scenes.Pop();
@@ -240,6 +250,15 @@ public class Game : Module
 		}
 		else if (transitionStep == TransitionStep.None)
 		{
+#if SWITCH
+			// Generate the music beat ourselves (no FMOD timeline callback on Switch).
+			switchBeatTimer += Time.Delta;
+			if (switchBeatTimer >= SwitchBeatInterval)
+			{
+				switchBeatTimer -= SwitchBeatInterval;
+				audioBeatCounterEvent = true;
+			}
+#endif
 			// handle audio beat events on main thread
 			if (audioBeatCounterEvent)
 			{
